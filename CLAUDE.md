@@ -64,7 +64,15 @@ and emits the array. Flags are derived from ISO2 (regional-indicator codepoints)
   Esri Spanish · Curated (~30) · All. Each maps to a tag filter.
 - **Picker**: searchable chip list of all 110 countries; 🏢 marks office,
   📍 marks distributor presence. Click to toggle selection.
-- **Export tabs**:
+- **Event image (optional)**: file input in the event panel. On select, the file
+  is read to a **local dataURL** (`state.imgDataUrl`, used by the GIF — no
+  CORS taint) **and** uploaded to **imgbb** (`api.imgbb.com`, key embedded,
+  `expiration=15552000` = 180d) → public URL in `state.imgUrl` (used by the share
+  link / viewer banner). Both persisted under separate localStorage key
+  `streamhour.img` (the dataURL can be big; `saveImg()` is quota-guarded). "Quitar"
+  clears both. See `handleImg()`.
+- **Export tabs** (🎞️ GIF is first and the **default** tab):
+  - 🎞️ GIF — see "GIF mode"
   - 📝 Text — plain, emoji optional (X/Twitter, WhatsApp, Telegram, YouTube)
   - 🔠 Markdown — table (Discord, forums, Notion)
   - ✉️ Email — styled HTML table + live preview; "Copy formatted" uses
@@ -94,9 +102,14 @@ country cell, and the viewer's reference-time origin line.
 ## Shareable viewer mode
 
 - "🔗 Link" tab generates a URL: `…/index.html#v=<base64(JSON)>`.
-- Encoded state `S`: `{t,d,ti,tz,c[codes],gs,ge,m,he,se,g,p,l}` (title, date,
-  time, source tz, selected ISO2 codes, good range, margin, hideRed, showEmoji,
-  groupTime, active preset, lang).
+- Encoded state `S`: `{t,u,d,ti,tz,c[codes],gs,ge,m,he,se,g,p,l,img}` (title,
+  optional event URL, date, time, source tz, selected ISO2 codes, good range,
+  margin, hideRed, showEmoji, groupTime, active preset, lang, **imgbb image
+  URL**). Only the imgbb *URL* travels in the link (the local dataURL does not).
+- **Viewer banner/title links**: if `S.img` is set, `<img id="vBanner">` shows
+  the event image at the top of the hero (plain `<img>`, no canvas → CORS
+  irrelevant here). If `S.u` is set, both the banner image and event title link
+  to it.
 - When the page loads with `#v=…`, it enters **viewer mode**: editor **and the
   top header hidden** (no app title/subtitle/lang toggle), `body.viewer`
   vertically centers the hero (`min-height:100vh` flex). Shows the visitor's
@@ -104,19 +117,74 @@ country cell, and the viewer's reference-time origin line.
   emoji, a **reference-time** line (`T.emittedFrom` = "Reference time:", value
   `HH:MM · <source city>` — *not* "Broadcast from"; it's just the source tz, the
   event isn't physically broadcast from there), a **"Verify on timeanddate ↗"**
-  link, and a "See all countries" button that reveals the full (now-expanded)
-  table. The "open editor" link was removed.
+  link, and direct web calendar links for Google Calendar, Outlook.com,
+  Microsoft 365, and Yahoo. Calendar links are provider compose URLs, not ICS
+  downloads, and assume a 1-hour duration because the app currently stores only
+  a start instant. The event URL, when present, is used as the calendar location
+  and included in the details. The "open editor" link and the "See all
+  countries" table reveal were removed from this simplified view.
 - `hashchange` triggers `location.reload()` so pasted links re-init cleanly.
 - **timeanddate link** (`tdLink()`): shows the event in the **source zone**, not
   UTC. If the source tz is in `TAD_ID` (verified numeric city ids: Madrid 141,
-  London 136, New York 179, Los Angeles 137, Mexico City 155) it builds
-  `converter.html?iso=<UTC YYYYMMDDTHHMMSS>&p1=<srcCityId>&p2=1440` — in
-  converter.html `iso` is UTC and p1/p2 are display-only cities, so the instant
-  stays correct while showing origin + UTC. Unmapped source zones fall back to
+  London 136, New York 179, Los Angeles 137, Mexico City 155, UTC 1440) it builds
+  `converter.html?iso=<UTC YYYYMMDDTHHMMSS>&p1=<srcCityId>&p2=<visitorCityId>` —
+  in converter.html `iso` is UTC and p1/p2 are display-only cities, so the
+  instant stays correct while showing origin + visitor-local city. `p2` comes
+  from the visitor's browser timezone (`Intl.DateTimeFormat().resolvedOptions()`)
+  when mapped, then falls back to the locale region (`navigator.languages` via
+  `Intl.Locale`), then UTC. Unmapped source zones fall back to
   `fixedtime.html?...&p1=1440` (UTC). **Gotcha:** in *fixedtime* `iso` is
   interpreted as p1's local time, so you can't just swap p1 there; that's why the
-  per-city case uses *converter*. To add more source zones, verify the id at
+  per-city case uses *converter*. To add more zones/countries, verify the id at
   `city.html?n=<id>` before adding.
+
+## GIF/MP4 mode (🎞️, default tab)
+
+`buildGifBlob()` builds a looping **animated GIF** with `gifenc` loaded lazily
+via dynamic import from `https://unpkg.com/gifenc@1.0.3/dist/gifenc.esm.js`.
+`buildMp4Blob()` records the same animation from a 1920×1080 canvas with
+`MediaRecorder` when the browser supports an MP4 MIME type. Both exports are
+client-only, have no worker, and are download/preview-only. Do not use the bare
+esm.sh entry for gifenc: it only exposes `default` and drops the named exports
+needed here (`GIFEncoder`, `quantize`, `applyPalette`).
+
+- **Frames**: event banner → crossfade → 2D map → hold → crossfade back → loop.
+  The banner image is expected to carry the title; the map bands carry the local
+  times. Map frames add a centered English CTA overlay:
+  "Use the link in this message / to see the date and time in your local
+  timezone."
+- **Dimensions/timing**: GIF uses `GIF_W=960`, `GIF_H=540`; MP4 uses
+  `MP4_W=1920`, `MP4_H=1080`, `MP4_FPS=30`. Shared timing is
+  `ANIM_FADE=12`, `ANIM_BANNER_HOLD=1400`, `ANIM_MAP_HOLD=4500`,
+  `ANIM_STEP=70`. GIF holds are single frames with long delay; most GIF file
+  weight comes from the fade frames.
+- **Banner**: `state.imgDataUrl` — the **local** dataURL, *not* the imgbb URL,
+  so the canvas is never tainted.
+- **Map**: a **2D map screenshot** from `StreamMap.capture()` (PNG dataURL).
+  `buildGifBlob()` first mounts the shared map in `#composeMapSlot`, forces 2D
+  (`setMode(false)` if 3D), and `await`s `StreamMap.open()`/`capture()` so the
+  view exists & has rendered.
+- **Aspect ratio**: when `#mapView` is mounted in `#composeMapSlot`, CSS forces
+  a real 16:9 viewport before capture. The final GIF/MP4 canvas then draws it
+  with cover-style scaling, so the map is cropped if needed but never stretched
+  and no side bars are introduced by the export canvas.
+
+**Single `#mapView`, two homes**: the Map tab and GIF tab share the one
+ArcGIS view by **relocating the `#mapView` DOM node** (`mountMapInto(slotId)`
+appendChilds it into `#mapSlotMain` for Map, `#composeMapSlot` for GIF).
+Moving the node keeps the WebGL canvas alive (no destroy). Only the active pane
+is visible, so the view is never rendered in a `display:none` container.
+
+**Default-tab cost**: GIF is the default tab, so `openCompose()` runs at
+boot — but the ArcGIS SDK load is deferred via `requestIdleCallback` (fallback
+`setTimeout`) so first paint isn't blocked. The map area shows a 🗺️ placeholder
+(`#composeMapSlot:empty::before`) until the view mounts.
+
+**Limitation**: after reload, the GIF banner needs `state.imgDataUrl`,
+restored from `streamhour.img`. If a large image blew the localStorage quota on
+save, only the imgbb URL survives → the viewer link still shows the banner, but
+the GIF banner is absent until re-uploaded. (Could fall back to loading the
+imgbb URL with `crossOrigin`, but i.ibb.co CORS for canvas is unverified.)
 
 ## Map mode (`map.js` — ArcGIS 2D/3D)
 
@@ -127,9 +195,12 @@ its local time at the event instant, plus a 📡 marker at the broadcast locatio
 - **SDK**: ArcGIS Maps SDK for JS, AMD CDN (`https://js.arcgis.com/4.31/`),
   **lazy-loaded** on first tab open (`loadSdk()` injects script + dark theme CSS).
   Keeps the rest of the app fast / dependency-light. Modules pulled via `require`.
-- **API on `window.StreamMap`**: `open(payload)`, `update(payload)`, `setMode(is3D)`,
-  `screenshot()`. index.html builds `payload` in `mapPayload()` and calls
-  `update()` from `render()` (live refresh while the tab is open).
+- **API on `window.StreamMap`**: `open(payload)`, `update(payload)`,
+  `setMode(is3D)`, `screenshot()` (download), `capture()` (returns a PNG dataURL,
+  used by the GIF). index.html builds `payload` in `mapPayload()` and calls
+  `update()` from `render()` (live refresh while the Map *or* GIF tab is open).
+  `capture()` awaits `view.when()` and waits out `view.updating` so the screenshot
+  isn't taken mid-render.
 - **Timezone layer**: `World_TimeZones/FeatureServer/0` (item `P3ePLMYs2RVChkJx`).
   Polygon bands; only fields are `UTC_offset_ST` / `UTC_offset_DST` (strings).
 - **Band labels** (Arcade in `labelInfo()`): parse `±HH:MM`, add to the event's
@@ -203,8 +274,13 @@ a *countries* layer with each IANA tz instead.
 
 ## Conventions
 
-- Keep it dependency-light: `html2canvas` (CDN, eager) and the ArcGIS Maps SDK
-  (CDN, lazy-loaded only for Map mode). Everything else vanilla JS.
+- Keep it dependency-light: `html2canvas` (CDN, eager), the ArcGIS Maps SDK
+  (CDN, lazy-loaded for Map / GIF mode), and `gifenc` (unpkg ESM build, dynamic
+  import only when generating a GIF). Everything else vanilla JS.
+- **External service**: image upload uses **imgbb** (`api.imgbb.com`, anonymous,
+  free, CORS-friendly) with the key in `IMGBB_KEY` (constant in index.html). It's
+  a client-static key — visible in source; rotate at api.imgbb.com if abused.
+  `IMG_TTL=15552000` (180d, imgbb max). No backend.
 - Single-file app + generated `data.js` + `map.js` (map kept separate so the
   HTML stays manageable). Don't introduce a bundler.
 - When adding UI text, add both `es` and `en` keys in `T` and a `data-i18n`

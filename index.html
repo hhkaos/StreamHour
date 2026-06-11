@@ -63,6 +63,33 @@
   .origin a{color:var(--accent)}
   body.viewer main{min-height:100vh; display:flex; flex-direction:column; justify-content:center; padding-top:20px}
   #mapView{height:540px; width:100%; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--panel2)}
+  /* image upload */
+  .imgfield{display:flex; flex-direction:column; gap:6px}
+  .imgrow{display:flex; align-items:center; gap:10px}
+  #imgThumb{height:48px; border-radius:6px; border:1px solid var(--line); object-fit:cover; display:none}
+  #imgStatus{font-size:12px; color:var(--muted)}
+  /* compose (GIF/MP4 animado) */
+  #composeMapSlot{min-height:200px}
+  #composeMapSlot:empty::before{content:"🗺️"; display:flex; align-items:center; justify-content:center; height:200px; color:var(--muted); font-size:13px; background:var(--panel2); border-radius:10px}
+  #composeMapSlot #mapView{height:auto; aspect-ratio:16/9}
+  #mapSlotMain #mapView{height:540px; aspect-ratio:auto}
+  #gifPreview,#mp4Preview{margin-top:12px; max-width:100%; border-radius:10px; border:1px solid var(--line); background:#0f1720}
+  /* viewer banner */
+  #vBannerLink{display:none; width:max-content; max-width:100%; margin:0 auto 14px}
+  body.viewer #vBannerLink.show{display:block}
+  #vBanner{max-width:100%; max-height:42vh; border-radius:12px; border:1px solid var(--line); display:block}
+  #vEventName{display:block; color:var(--txt); text-decoration:none; margin-top:2px; font-size:18px; font-weight:700}
+  #vEventName[href]{display:inline-flex; align-items:center; gap:6px; color:var(--accent); cursor:pointer; text-decoration-line:underline; text-decoration-color:rgba(45,212,167,.7); text-decoration-thickness:1px; text-underline-offset:5px}
+  #vEventName[href]::after{content:"↗"; font-size:.78em; line-height:1; opacity:.9; transform:translateY(-1px)}
+  #vEventName[href]:hover{color:#6ee7c8; text-decoration-color:currentColor}
+  #vEventName[href]:focus-visible{outline:2px solid var(--accent); outline-offset:5px; border-radius:4px}
+  .calendar-actions{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:14px}
+  .calendar-prompt{margin:16px 0 0; color:var(--txt); font-size:14px; font-weight:700}
+  .calendar-prompt span{color:var(--accent)}
+  .calendar-actions{margin-top:8px}
+  .calendar-actions a{display:inline-flex; align-items:center; justify-content:center; min-height:38px; padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--txt); text-decoration:none; font-weight:600}
+  .calendar-actions a:hover{border-color:var(--accent2); background:#223247; color:var(--accent)}
+  .calendar-actions a:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
   .hidden{display:none!important}
 </style>
 </head>
@@ -87,6 +114,15 @@
         <div class="field"><label data-i18n="hora"></label><input type="time" id="time" value="18:00"></div>
         <div class="field"><label data-i18n="srcTz"></label><select id="srcTz"></select></div>
         <div class="field"><label data-i18n="evName"></label><input type="text" id="title" data-i18n-ph="evNamePh"></div>
+        <div class="field"><label data-i18n="evLink"></label><input type="url" id="eventUrl" data-i18n-ph="evLinkPh"></div>
+        <div class="field imgfield"><label data-i18n="evImg"></label>
+          <div class="imgrow">
+            <input type="file" id="imgFile" accept="image/*" style="min-width:auto">
+            <img id="imgThumb" alt="">
+            <button id="imgClear" class="hidden" data-i18n="imgClear"></button>
+          </div>
+          <span id="imgStatus"></span>
+        </div>
       </div>
     </section>
 
@@ -131,15 +167,20 @@
   <!-- ===== VIEWER HERO (solo modo visor) ===== -->
   <section class="panel hidden" id="viewerHero">
     <div class="viewer-hero">
-      <div id="vEventName" style="font-size:18px; font-weight:700"></div>
+      <a id="vBannerLink" target="_blank" rel="noopener"><img id="vBanner" alt=""></a>
+      <a id="vEventName" target="_blank" rel="noopener"></a>
       <div class="big" id="vYourTime"></div>
       <div class="tz"><span data-i18n="yourTime"></span> · <span id="vYourTz"></span></div>
       <div class="origin">
         <span><span data-i18n="emittedFrom"></span> <strong id="vOrigin"></strong></span>
         <a id="vVerify" target="_blank" rel="noopener" data-i18n="verify"></a>
       </div>
-      <div style="margin-top:14px">
-        <button id="toggleAll" data-i18n="seeAll"></button>
+      <div class="calendar-prompt" data-i18n-html="calPrompt"></div>
+      <div class="calendar-actions" aria-label="Calendar links">
+        <a id="vCalGoogle" target="_blank" rel="noopener" data-i18n="calGoogle"></a>
+        <a id="vCalOutlook" target="_blank" rel="noopener" data-i18n="calOutlook"></a>
+        <a id="vCalOffice" target="_blank" rel="noopener" data-i18n="calOffice"></a>
+        <a id="vCalYahoo" target="_blank" rel="noopener" data-i18n="calYahoo"></a>
       </div>
     </div>
   </section>
@@ -164,7 +205,8 @@
   <!-- ===== EXPORT (solo editor) ===== -->
   <section class="panel" id="exportPanel">
     <div class="tabs" id="fmtTabs">
-      <button data-fmt="text" class="on" data-i18n="fmtText"></button>
+      <button data-fmt="compose" class="on" data-i18n="fmtCompose"></button>
+      <button data-fmt="text" data-i18n="fmtText"></button>
       <button data-fmt="md" data-i18n="fmtMd"></button>
       <button data-fmt="email" data-i18n="fmtEmail"></button>
       <button data-fmt="png" data-i18n="fmtPng"></button>
@@ -172,7 +214,20 @@
       <button data-fmt="link" data-i18n="fmtLink"></button>
     </div>
 
-    <div id="paneText">
+    <div id="paneCompose">
+      <div class="small" style="margin-bottom:8px" data-i18n="composeIntro"></div>
+      <div id="composeMapSlot"></div>
+      <div class="toolbar">
+        <button class="primary" id="genGif" data-i18n="genGif"></button>
+        <a id="downloadGif" class="hidden" download="event.gif" data-i18n="download"></a>
+        <button class="primary" id="genMp4" data-i18n="genMp4"></button>
+        <a id="downloadMp4" class="hidden" download="event.mp4" data-i18n="download"></a>
+        <span class="small" data-i18n="hintCompose"></span>
+      </div>
+      <img id="gifPreview" class="hidden" alt="">
+      <video id="mp4Preview" class="hidden" controls loop muted playsinline></video>
+    </div>
+    <div id="paneText" style="display:none">
       <textarea id="outText" readonly></textarea>
       <div class="toolbar"><button class="primary" id="copyText" data-i18n="copy"></button><span class="small" data-i18n="hintText"></span></div>
     </div>
@@ -208,7 +263,7 @@
         <button class="primary" id="downloadMapPng" data-i18n="downloadMap"></button>
         <span class="small" data-i18n="hintMap"></span>
       </div>
-      <div id="mapView"></div>
+      <div id="mapSlotMain"><div id="mapView"></div></div>
       <div class="small" style="margin-top:8px" data-i18n="mapSrcNote"></div>
     </div>
     <div id="paneLink" style="display:none">
@@ -231,37 +286,53 @@
 /* ===== i18n ===== */
 const T={
  es:{subtitle:"Elige fecha/hora del evento → genera la tabla por país → comparte o copia.",
-  fecha:"Fecha del evento",hora:"Hora",srcTz:"Zona horaria de esa hora",evName:"Nombre del evento (opcional)",evNamePh:"Webinar de bienvenida",
+  fecha:"Fecha del evento",hora:"Hora",srcTz:"Zona horaria de esa hora",evName:"Nombre del evento (opcional)",evNamePh:"Webinar de bienvenida",evLink:"Enlace del evento (opcional)",evLinkPh:"https://example.com/evento",
+  evImg:"Imagen del evento (opcional)",imgClear:"Quitar",imgUploading:"⏳ Subiendo imagen…",imgUploaded:"✅ Imagen subida (válida 180 días)",imgError:"⚠️ No se pudo subir la imagen",
   presetsLbl:"Preset de países",pHispano:"🌎 Hispanohablantes",pEsri:"📍 Esri (presencia)",pEsriHis:"📍 Esri hispano",pCurated:"⭐ Curada",pAll:"Todos",
   searchPh:"Buscar país…",markAll:"Marcar todos",markNone:"Ninguno",selected:"seleccionados",
   goodLbl:"🟢 Hora buena (desde / hasta)",to:"a",marginLbl:"🟡 Margen aceptable (h)",filterLbl:"Filtro",hideRed:"Ocultar 🔴",emojiLbl:"Emojis",incEmoji:"Incluir emoji",groupLbl:"Vista",groupTime:"Agrupar por hora",thCountries:"Países",
-  fmtText:"📝 Texto",fmtMd:"🔠 Markdown",fmtEmail:"✉️ Email",fmtPng:"🖼️ Imagen",fmtMap:"🗺️ Mapa",fmtLink:"🔗 Enlace",
+	  fmtCompose:"🎞️ GIF",fmtText:"📝 Texto",fmtMd:"🔠 Markdown",fmtEmail:"✉️ Email",fmtPng:"🖼️ Imagen",fmtMap:"🗺️ Mapa",fmtLink:"🔗 Enlace",
+	  composeIntro:"GIF o MP4 animado: tu imagen del evento funde al mapa de husos horarios. El título va en la imagen; la hora local, en cada franja del mapa.",
+	  hintCompose:"GIF en bucle (≈960×540) o MP4 1920×1080. Sube una imagen del evento para el fundido.",genGif:"🎞️ Generar GIF",gifBuilding:"⏳ Generando GIF…",gifReady:"✅ GIF listo — pulsa Descargar",gifError:"⚠️ No se pudo generar el GIF",
+	  genMp4:"🎬 Generar MP4",mp4Building:"⏳ Generando MP4…",mp4Ready:"✅ MP4 listo — pulsa Descargar",mp4Error:"⚠️ No se pudo generar el MP4",
   map2d:"🗺️ 2D",map3d:"🌐 3D",downloadMap:"⬇️ Descargar mapa",hintMap:"Cada franja muestra su hora local; en 3D, el widget ajusta la luz solar.",mapSrcNote:"📡 El marcador rojo indica la ubicación de retransmisión (zona horaria de origen).",
   copy:"📋 Copiar",copyFmt:"📋 Copiar con formato",copyHtml:"Copiar HTML",copyImg:"📋 Copiar imagen",download:"⬇️ Descargar",preview:"Vista previa",openViewer:"Abrir vista visor ↗",
   hintText:"Para X, WhatsApp, Telegram, YouTube.",hintMd:"Para Discord, foros, Notion.",hintEmail:"Pega la tabla con formato en Gmail/Outlook.",hintPng:"Para Instagram y redes sin texto.",hintLink:"Pega este enlace en tu anuncio: cada persona verá su hora local.",
   thCountry:"País",thLocal:"Hora local",thDate:"Fecha local",tablePreview:"👁️ Vista previa de la tabla",linkCta:"Mira tu hora local",
   copied:"✅ Copiado",copiedFmt:"✅ Copiado con formato",copiedImg:"✅ Imagen copiada",downloaded:"✅ Descargado",noCopy:"⚠️ No se pudo copiar",noRich:"⚠️ Navegador sin copia con formato — usa el HTML",usePng:"⚠️ Usa Descargar",
-  yourTime:"Tu hora local",emittedFrom:"Hora de referencia:",verify:"Verificar en timeanddate ↗",seeAll:"🌐 Ver todos los países",hideAll:"Ocultar países",openEditor:"Abrir editor",
+  yourTime:"Tu hora local",emittedFrom:"Hora de referencia:",verify:"Verificar en timeanddate ↗",openEditor:"Abrir editor",
+  calPrompt:"<span>Guárdalo en tu calendario</span> para no olvidarte del evento.",
+  calGoogle:"Google Calendar",calOutlook:"Outlook",calOffice:"Microsoft 365",calYahoo:"Yahoo",
   locale:"es-ES"},
  en:{subtitle:"Pick the event date/time → generate the per-country table → share or copy.",
-  fecha:"Event date",hora:"Time",srcTz:"Timezone of that time",evName:"Event name (optional)",evNamePh:"Welcome webinar",
+  fecha:"Event date",hora:"Time",srcTz:"Timezone of that time",evName:"Event name (optional)",evNamePh:"Welcome webinar",evLink:"Event link (optional)",evLinkPh:"https://example.com/event",
+  evImg:"Event image (optional)",imgClear:"Remove",imgUploading:"⏳ Uploading image…",imgUploaded:"✅ Image uploaded (valid 180 days)",imgError:"⚠️ Couldn't upload the image",
   presetsLbl:"Country preset",pHispano:"🌎 Spanish-speaking",pEsri:"📍 Esri (presence)",pEsriHis:"📍 Esri Spanish",pCurated:"⭐ Curated",pAll:"All",
   searchPh:"Search country…",markAll:"Select all",markNone:"None",selected:"selected",
   goodLbl:"🟢 Good hours (from / to)",to:"to",marginLbl:"🟡 Acceptable margin (h)",filterLbl:"Filter",hideRed:"Hide 🔴",emojiLbl:"Emoji",incEmoji:"Include emoji",groupLbl:"View",groupTime:"Group by time",thCountries:"Countries",
-  fmtText:"📝 Text",fmtMd:"🔠 Markdown",fmtEmail:"✉️ Email",fmtPng:"🖼️ Image",fmtMap:"🗺️ Map",fmtLink:"🔗 Link",
+	  fmtCompose:"🎞️ GIF",fmtText:"📝 Text",fmtMd:"🔠 Markdown",fmtEmail:"✉️ Email",fmtPng:"🖼️ Image",fmtMap:"🗺️ Map",fmtLink:"🔗 Link",
+	  composeIntro:"Animated GIF or MP4: your event image crossfades into the timezone map. The title lives in the image; the local time, in each map band.",
+	  hintCompose:"Looping GIF (≈960×540) or 1920×1080 MP4. Upload an event image for the crossfade.",genGif:"🎞️ Generate GIF",gifBuilding:"⏳ Building GIF…",gifReady:"✅ GIF ready — hit Download",gifError:"⚠️ Couldn't build the GIF",
+	  genMp4:"🎬 Generate MP4",mp4Building:"⏳ Building MP4…",mp4Ready:"✅ MP4 ready — hit Download",mp4Error:"⚠️ Couldn't build the MP4",
   map2d:"🗺️ 2D",map3d:"🌐 3D",downloadMap:"⬇️ Download map",hintMap:"Each band shows its local time; in 3D the widget adjusts sunlight.",mapSrcNote:"📡 The red marker marks the broadcast location (source timezone).",
   copy:"📋 Copy",copyFmt:"📋 Copy formatted",copyHtml:"Copy HTML",copyImg:"📋 Copy image",download:"⬇️ Download",preview:"Preview",openViewer:"Open viewer ↗",
   hintText:"For X, WhatsApp, Telegram, YouTube.",hintMd:"For Discord, forums, Notion.",hintEmail:"Paste the formatted table into Gmail/Outlook.",hintPng:"For Instagram and text-less networks.",hintLink:"Paste this link in your announcement: everyone sees their local time.",
   thCountry:"Country",thLocal:"Local time",thDate:"Local date",tablePreview:"👁️ Table preview",linkCta:"See your local time",
   copied:"✅ Copied",copiedFmt:"✅ Copied formatted",copiedImg:"✅ Image copied",downloaded:"✅ Downloaded",noCopy:"⚠️ Couldn't copy",noRich:"⚠️ Browser can't copy formatted — use HTML",usePng:"⚠️ Use Download",
-  yourTime:"Your local time",emittedFrom:"Reference time:",verify:"Verify on timeanddate ↗",seeAll:"🌐 See all countries",hideAll:"Hide countries",openEditor:"Open editor",
+  yourTime:"Your local time",emittedFrom:"Reference time:",verify:"Verify on timeanddate ↗",openEditor:"Open editor",
+  calPrompt:"<span>Save it in your calendar</span> so you don't miss the event.",
+  calGoogle:"Google Calendar",calOutlook:"Outlook",calOffice:"Microsoft 365",calYahoo:"Yahoo",
   locale:"en-US"}
 };
 let lang = (navigator.language||"en").startsWith("es")?"es":"en";
 
 /* ===== estado ===== */
+const IMGBB_KEY="d331c04cc0e8a7710fb99653c36abd63"; // subida anónima imgbb (cliente estático; rotar si se abusa)
+const IMG_TTL=15552000; // 180 días (máx imgbb) en segundos
 const byCode=Object.fromEntries(REGIONS.map(r=>[r.code,r]));
-const state={selected:new Set(REGIONS.filter(r=>r.tags.includes("hispano")).map(r=>r.code)), preset:"hispano", fmt:"text", viewer:false, showAll:false};
+const state={selected:new Set(REGIONS.filter(r=>r.tags.includes("hispano")).map(r=>r.code)), preset:"hispano", fmt:"compose", viewer:false,
+  imgUrl:"",      // URL pública en imgbb (para el link del visor)
+  imgDataUrl:""}; // dataURL local del archivo (para el GIF, sin CORS)
 function applyPresetHighlight(){[...$('presetSeg').children].forEach(b=>b.classList.toggle('on',b.dataset.preset===state.preset));}
 
 /* emoji flags don't render on Windows → fall back to ISO2 code (e.g. "ES").
@@ -370,13 +441,14 @@ const gFlags=g=>g.members.map(fdisp).join(" ");
 
 /* ===== persistence (localStorage) ===== */
 const LS_KEY="streamhour.v1";
-function curConfig(){return {t:$('title').value,d:$('date').value,ti:$('time').value,tz:$('srcTz').value,
+function curConfig(){return {t:$('title').value,u:$('eventUrl').value,d:$('date').value,ti:$('time').value,tz:$('srcTz').value,
   gs:$('goodStart').value,ge:$('goodEnd').value,m:$('margin').value,
   he:$('hideRed').checked,se:$('showEmoji').checked,g:$('groupTime').checked,p:state.preset,c:[...state.selected],l:lang};}
 function saveState(){if(state.viewer)return;try{localStorage.setItem(LS_KEY,JSON.stringify(curConfig()));}catch(e){}}
 function loadState(){try{const s=JSON.parse(localStorage.getItem(LS_KEY));if(!s)return false;
   if(s.l)lang=s.l;
   if(s.t!=null)$('title').value=s.t;
+  if(s.u!=null)$('eventUrl').value=s.u;
   if(s.d)$('date').value=s.d; if(s.ti)$('time').value=s.ti; if(s.tz)$('srcTz').value=s.tz;
   if(s.gs!=null)$('goodStart').value=s.gs; if(s.ge!=null)$('goodEnd').value=s.ge; if(s.m!=null)$('margin').value=s.m;
   $('hideRed').checked=!!s.he; $('showEmoji').checked=!!s.se; $('groupTime').checked=!!s.g;
@@ -399,6 +471,15 @@ function buildMd(){const e=$('showEmoji').checked;let o=eventLine()+"\n\n";
   }
   return o.trim()+`\n\n🔗 [${T[lang].linkCta}](${buildShareUrl()})`;}
 const esc=s=>(""+s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+function normalizedEventUrl(){
+  const raw=($('eventUrl')?.value||"").trim();
+  if(!raw)return "";
+  const withScheme=/^[a-z][a-z0-9+.-]*:/i.test(raw)?raw:`https://${raw}`;
+  try{
+    const u=new URL(withScheme);
+    return /^https?:$/.test(u.protocol)?u.href:"";
+  }catch(e){return "";}
+}
 function buildEmail(){const e=$('showEmoji').checked,c={green:"#1f9d55",yellow:"#caa12a",red:"#c0392b"};
   const td="border:1px solid #ddd;padding:6px 10px";
   let h=`<div style="font-family:Arial,sans-serif;color:#111"><p style="font-size:15px;margin:0 0 10px"><strong>${esc(eventLine())}</strong></p><table style="border-collapse:collapse;font-size:14px">`;
@@ -423,9 +504,11 @@ function buildOutputs(){
 
 /* ===== share URL ===== */
 function buildShareUrl(){
+  const eventUrl=normalizedEventUrl();
   const S={t:$('title').value.trim(),d:$('date').value,ti:$('time').value,tz:$('srcTz').value,
     c:[...state.selected],gs:+$('goodStart').value,ge:+$('goodEnd').value,m:+$('margin').value,
-    he:$('hideRed').checked?1:0,se:$('showEmoji').checked?1:0,g:$('groupTime').checked?1:0,p:state.preset,l:lang};
+    he:$('hideRed').checked?1:0,se:$('showEmoji').checked?1:0,g:$('groupTime').checked?1:0,p:state.preset,l:lang,
+    img:state.imgUrl||"",u:eventUrl}; // URL pública imgbb; el dataURL local no viaja en el link
   const b64=btoa(unescape(encodeURIComponent(JSON.stringify(S))));
   return location.origin+location.pathname+"#v="+b64;
 }
@@ -433,21 +516,51 @@ function parseShare(){
   const h=location.hash; if(!h.startsWith("#v="))return null;
   try{return JSON.parse(decodeURIComponent(escape(atob(h.slice(3)))));}catch(e){return null;}
 }
-// timeanddate numeric city ids for the common source zones (verified).
+// timeanddate numeric city ids for the common zones (verified).
 // iso stays UTC (robust); p1 = the source city so the page shows the event time
-// in the origin zone, not UTC. Unmapped source zones fall back to the UTC view.
+// in the origin zone, not UTC. p2 uses the visitor's browser timezone/locale
+// when we can map it to a known timeanddate city id.
 const TAD_ID={"Europe/Madrid":141,"Europe/London":136,"America/New_York":179,
-  "America/Los_Angeles":137,"America/Mexico_City":155};
+  "America/Los_Angeles":137,"America/Mexico_City":155,"UTC":1440};
+const TAD_COUNTRY_ID={ES:141,GB:136,US:179,MX:155};
+function browserRegion(){
+  for(const loc of navigator.languages||[navigator.language]){
+    try{const region=new Intl.Locale(loc).region;if(region)return region.toUpperCase();}catch(e){}
+  }
+  return "";
+}
+function visitorTadId(){
+  const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return TAD_ID[tz] || TAD_COUNTRY_ID[browserRegion()] || 1440;
+}
 function tdLink(){
   const inst=instantNow(); if(!inst)return "#";
   const iso=inst.toISOString().slice(0,16).replace(/[-:]/g,"")+"00"; // YYYYMMDDTHHMMSS UTC
   const id=TAD_ID[$('srcTz').value];
   // converter.html: iso is UTC, p1/p2 are display-only cities → instant stays
-  // correct while showing the origin zone (p1) and UTC (p2) side by side.
-  if(id) return `https://www.timeanddate.com/worldclock/converter.html?iso=${iso}&p1=${id}&p2=1440`;
+  // correct while showing the origin zone (p1) and visitor-local city (p2).
+  if(id) return `https://www.timeanddate.com/worldclock/converter.html?iso=${iso}&p1=${id}&p2=${visitorTadId()}`;
   // fallback: fixedtime in UTC (here iso is interpreted as the p1=1440=UTC zone).
   const msg=encodeURIComponent($('title').value.trim()||"Event");
   return `https://www.timeanddate.com/worldclock/fixedtime.html?msg=${msg}&iso=${iso}&p1=1440`;
+}
+function calUtc(d){return d.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");}
+function calendarLinks(){
+  const start=instantNow(); if(!start)return {};
+  const end=new Date(start.getTime()+60*60*1000);
+  const title=$('title').value.trim()||"StreamHour event";
+  const eventUrl=normalizedEventUrl();
+  const details=[eventLine(), eventUrl].filter(Boolean).join("\n\n");
+  const location=eventUrl||"Online";
+  const startUtc=calUtc(start), endUtc=calUtc(end);
+  const startIso=start.toISOString(), endIso=end.toISOString();
+  const q=o=>new URLSearchParams(o).toString();
+  return {
+    google:`https://calendar.google.com/calendar/render?${q({action:"TEMPLATE",text:title,dates:`${startUtc}/${endUtc}`,details,location})}`,
+    outlook:`https://outlook.live.com/calendar/0/deeplink/compose?${q({path:"/calendar/action/compose",rru:"addevent",subject:title,startdt:startIso,enddt:endIso,body:details,location})}`,
+    office:`https://outlook.office.com/calendar/0/deeplink/compose?${q({path:"/calendar/action/compose",rru:"addevent",subject:title,startdt:startIso,enddt:endIso,body:details,location})}`,
+    yahoo:`https://calendar.yahoo.com/?${q({v:"60",title,st:startUtc,et:endUtc,desc:details,in_loc:location})}`
+  };
 }
 
 /* ===== mapa (ArcGIS 2D/3D) ===== */
@@ -479,21 +592,190 @@ function mapPayload(){
     southernDst:dstActive("Australia/Sydney",inst),
     source:{lon:c[0],lat:c[1],name:`${place} ${sp.hour}:${sp.minute}`}};
 }
-function openMap(){const p=mapPayload();if(p&&window.StreamMap)StreamMap.open(p);}
-function refreshMapIfOpen(){if(state.fmt==='map'){const p=mapPayload();if(p&&window.StreamMap)StreamMap.update(p);}}
+// el único #mapView se reubica entre la pestaña Mapa y la de Composición (un solo
+// view ArcGIS; mover el nodo DOM conserva el lienzo WebGL).
+function mountMapInto(slotId){const slot=$(slotId),mv=$('mapView');if(mv.parentNode!==slot)slot.appendChild(mv);}
+function nextFrame(){return new Promise(res=>requestAnimationFrame(()=>res()));}
+function openMap(){mountMapInto('mapSlotMain');nextFrame().then(()=>{if(window.StreamMap&&StreamMap.resize)StreamMap.resize();});const p=mapPayload();if(p&&window.StreamMap)StreamMap.open(p);}
+function openCompose(){
+  // carga diferida del mapa para no bloquear el primer pintado (compose es la pestaña por defecto)
+  const go=()=>{mountMapInto('composeMapSlot');nextFrame().then(()=>{if(window.StreamMap&&StreamMap.resize)StreamMap.resize();});const p=mapPayload();if(p&&window.StreamMap)StreamMap.open(p);};
+  if(window.requestIdleCallback)requestIdleCallback(go);else setTimeout(go,1);
+}
+function refreshMapIfOpen(){
+  if(state.fmt!=='map'&&state.fmt!=='compose')return;
+  const p=mapPayload();if(p&&window.StreamMap)StreamMap.update(p);
+}
+
+	/* ===== Animación (banner ⇄ mapa 2D) ===== */
+	function loadImg(src){return new Promise(res=>{if(!src)return res(null);const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src;});}
+	const GIF_W=960, GIF_H=540;
+	const MP4_W=1920, MP4_H=1080, MP4_FPS=30;
+	const ANIM_FADE=12, ANIM_BANNER_HOLD=1400, ANIM_MAP_HOLD=4500, ANIM_STEP=70;
+	let _gifenc=null;
+	function loadGifenc(){if(_gifenc)return _gifenc;
+	  _gifenc=import('https://unpkg.com/gifenc@1.0.3/dist/gifenc.esm.js').then(m=>({GIFEncoder:m.GIFEncoder,quantize:m.quantize,applyPalette:m.applyPalette}));
+	  return _gifenc;
+	}
+	function drawCover(ctx,img,W,H){
+	  const ir=img.width/img.height,cr=W/H;let w,h;
+	  if(ir>cr){h=H;w=H*ir;}else{w=W;h=W/ir;}
+	  ctx.drawImage(img,(W-w)/2,(H-h)/2,w,h);
+	}
+	function drawMapOverlay(ctx,W,H,alpha=1){
+	  if(!alpha)return;
+	  const lines=["Use the link in this message","to see the date and time in your local timezone."];
+	  ctx.save();
+	  ctx.globalAlpha=alpha;
+	  let fontSize=Math.round(Math.max(22,Math.min(54,W*0.04)));
+	  let maxText=0;
+	  do{
+	    ctx.font=`700 ${fontSize}px system-ui,-apple-system,Segoe UI,sans-serif`;
+	    maxText=Math.max(...lines.map(l=>ctx.measureText(l).width));
+	    if(maxText+fontSize*2.1<=W*.88)break;
+	    fontSize-=2;
+	  }while(fontSize>18);
+	  const padX=Math.round(fontSize*1.05), padY=Math.round(fontSize*.75);
+	  const lineH=Math.round(fontSize*1.25);
+	  ctx.textAlign='center';ctx.textBaseline='middle';
+	  const boxW=Math.min(W*.88,maxText+padX*2), boxH=lineH*lines.length+padY*2;
+	  const x=(W-boxW)/2,y=(H-boxH)/2,r=Math.round(fontSize*.45);
+	  ctx.fillStyle='rgba(15,23,32,.78)';
+	  ctx.beginPath();
+	  ctx.moveTo(x+r,y);ctx.lineTo(x+boxW-r,y);ctx.quadraticCurveTo(x+boxW,y,x+boxW,y+r);
+	  ctx.lineTo(x+boxW,y+boxH-r);ctx.quadraticCurveTo(x+boxW,y+boxH,x+boxW-r,y+boxH);
+	  ctx.lineTo(x+r,y+boxH);ctx.quadraticCurveTo(x,y+boxH,x,y+boxH-r);
+	  ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);
+	  ctx.fill();
+	  ctx.fillStyle='#f8fafc';
+	  lines.forEach((line,i)=>ctx.fillText(line,W/2,H/2+(i-(lines.length-1)/2)*lineH));
+	  ctx.restore();
+	}
+	function drawBlend(ctx,W,H,a,b,t,mapImg=null){
+	  ctx.fillStyle='#0f1720';ctx.fillRect(0,0,W,H);
+	  if(a){ctx.globalAlpha=1;drawCover(ctx,a,W,H);}
+	  if(b){ctx.globalAlpha=t;drawCover(ctx,b,W,H);}
+	  ctx.globalAlpha=1;
+	  if(mapImg){
+	    let overlayAlpha=0;
+	    if(a===mapImg)overlayAlpha=b&&b!==mapImg?1-t:1;
+	    if(b===mapImg)overlayAlpha=t;
+	    drawMapOverlay(ctx,W,H,overlayAlpha);
+	  }
+	}
+	async function getAnimationAssets(){
+	  mountMapInto('composeMapSlot');
+	  await nextFrame();
+	  if(window.StreamMap&&StreamMap.resize)StreamMap.resize();
+	  if(window.StreamMap){
+	    const p=mapPayload(); if(p) await StreamMap.open(p);
+	    if(StreamMap.is3D()) await StreamMap.setMode(false);
+	    if(StreamMap.resize)StreamMap.resize();
+	  }
+	  await nextFrame();
+	  const mapData=window.StreamMap?await StreamMap.capture():null;
+	  const bannerImg=state.imgDataUrl?await loadImg(state.imgDataUrl):null;
+	  const mapImg=mapData?await loadImg(mapData):null;
+	  return {bannerImg,mapImg};
+	}
+	function renderAnimationFrames({ctx,W,H,bannerImg,mapImg,addFrame}){
+	  if(bannerImg&&mapImg){
+	    drawBlend(ctx,W,H,bannerImg,null,0,mapImg);addFrame(ANIM_BANNER_HOLD);
+	    for(let i=1;i<=ANIM_FADE;i++){drawBlend(ctx,W,H,bannerImg,mapImg,i/ANIM_FADE,mapImg);addFrame(ANIM_STEP);}
+	    drawBlend(ctx,W,H,mapImg,null,0,mapImg);addFrame(ANIM_MAP_HOLD);
+	    for(let i=1;i<=ANIM_FADE;i++){drawBlend(ctx,W,H,mapImg,bannerImg,i/ANIM_FADE,mapImg);addFrame(ANIM_STEP);}
+	  }else{
+	    const only=bannerImg||mapImg;
+	    if(only){drawBlend(ctx,W,H,only,null,0,mapImg);addFrame(mapImg?ANIM_MAP_HOLD:ANIM_BANNER_HOLD);}
+	  }
+	}
+	async function buildGifBlob(){
+	  const {bannerImg,mapImg}=await getAnimationAssets();
+	  const {GIFEncoder,quantize,applyPalette}=await loadGifenc();
+	  const cv=document.createElement('canvas');cv.width=GIF_W;cv.height=GIF_H;
+	  const ctx=cv.getContext('2d',{willReadFrequently:true});
+	  const enc=GIFEncoder();
+	  const addFrame=delay=>{const {data}=ctx.getImageData(0,0,GIF_W,GIF_H);
+	    const pal=quantize(data,256),idx=applyPalette(data,pal);
+	    enc.writeFrame(idx,GIF_W,GIF_H,{palette:pal,delay});};
+	  renderAnimationFrames({ctx,W:GIF_W,H:GIF_H,bannerImg,mapImg,addFrame});
+	  enc.finish();
+	  return new Blob([enc.bytes()],{type:'image/gif'});
+	}
+	function animationDurationMs(bannerImg,mapImg){
+	  return bannerImg&&mapImg?(ANIM_BANNER_HOLD+ANIM_MAP_HOLD+ANIM_FADE*ANIM_STEP*2):(mapImg?ANIM_MAP_HOLD:ANIM_BANNER_HOLD);
+	}
+	function drawAnimationAt(ctx,W,H,bannerImg,mapImg,ms){
+	  if(!(bannerImg&&mapImg)){
+	    drawBlend(ctx,W,H,bannerImg||mapImg,null,0,mapImg);return;
+	  }
+	  const fadeMs=ANIM_FADE*ANIM_STEP;
+	  if(ms<ANIM_BANNER_HOLD){drawBlend(ctx,W,H,bannerImg,null,0,mapImg);return;}
+	  ms-=ANIM_BANNER_HOLD;
+	  if(ms<fadeMs){drawBlend(ctx,W,H,bannerImg,mapImg,ms/fadeMs,mapImg);return;}
+	  ms-=fadeMs;
+	  if(ms<ANIM_MAP_HOLD){drawBlend(ctx,W,H,mapImg,null,0,mapImg);return;}
+	  ms-=ANIM_MAP_HOLD;
+	  drawBlend(ctx,W,H,mapImg,bannerImg,Math.min(ms/fadeMs,1),mapImg);
+	}
+	function mp4MimeType(){
+	  if(!window.MediaRecorder)return "";
+	  return ['video/mp4;codecs="avc1.42E01E"','video/mp4;codecs=avc1.42E01E','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t))||"";
+	}
+	async function buildMp4Blob(){
+	  const {bannerImg,mapImg}=await getAnimationAssets();
+	  const type=mp4MimeType();
+	  if(!type)throw new Error('MP4 MediaRecorder not supported');
+	  const cv=document.createElement('canvas');cv.width=MP4_W;cv.height=MP4_H;
+	  const ctx=cv.getContext('2d');
+	  const duration=animationDurationMs(bannerImg,mapImg);
+	  const stream=cv.captureStream(MP4_FPS);
+	  const recorder=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8000000});
+	  const chunks=[];
+	  recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+	  drawAnimationAt(ctx,MP4_W,MP4_H,bannerImg,mapImg,0);
+	  return await new Promise((resolve,reject)=>{
+	    recorder.onerror=e=>reject(e.error||e);
+	    recorder.onstop=()=>{
+	      stream.getTracks().forEach(t=>t.stop());
+	      resolve(new Blob(chunks,{type:'video/mp4'}));
+	    };
+	    recorder.start(100);
+	    const track=stream.getVideoTracks()[0];
+	    const start=performance.now();
+	    const tick=now=>{
+	      const elapsed=Math.min(now-start,duration);
+	      drawAnimationAt(ctx,MP4_W,MP4_H,bannerImg,mapImg,elapsed);
+	      if(track&&track.requestFrame)track.requestFrame();
+	      if(elapsed<duration)requestAnimationFrame(tick);
+	      else setTimeout(()=>recorder.stop(),120);
+	    };
+	    requestAnimationFrame(tick);
+	  });
+	}
 
 /* ===== viewer ===== */
 function renderViewer(){
   const inst=instantNow(); if(!inst)return;
   const myTz=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const p=partsInTz(inst,myTz), h=hourInTz(inst,myTz), cl=classify(h);
-  $('vEventName').textContent=$('title').value.trim();
+  const eventUrl=normalizedEventUrl();
+  const title=$('vEventName');
+  title.textContent=$('title').value.trim();
+  if(eventUrl){title.href=eventUrl;}else{title.removeAttribute('href');}
+  const banner=$('vBannerLink');
+  if(eventUrl){banner.href=eventUrl;}else{banner.removeAttribute('href');}
   $('vYourTime').textContent=`${p.hour}:${p.minute} ${$('showEmoji').checked?cl.emoji:""}`;
   $('vYourTz').textContent=`${cap(p.weekday)} ${p.day} ${p.month} · ${myTz}`;
   const srcTz=$('srcTz').value, sp=partsInTz(inst,srcTz);
   const place=byCode[Object.keys(byCode).find(c=>byCode[c].tz===srcTz)]?.cap || srcTz.split('/').pop().replace(/_/g,' ');
   $('vOrigin').textContent=`${sp.hour}:${sp.minute} · ${place}`;
   $('vVerify').href=tdLink();
+  const cal=calendarLinks();
+  $('vCalGoogle').href=cal.google||"#";
+  $('vCalOutlook').href=cal.outlook||"#";
+  $('vCalOffice').href=cal.office||"#";
+  $('vCalYahoo').href=cal.yahoo||"#";
 }
 
 /* ===== picker ===== */
@@ -520,13 +802,36 @@ async function copyText(txt){try{await navigator.clipboard.writeText(txt);toast(
 async function copyRich(html){try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([html.replace(/<[^>]+>/g,'')],{type:'text/plain'})})]);toast(T[lang].copiedFmt);}catch(e){toast(T[lang].noRich);}}
 async function pngBlob(){const cv=await html2canvas($('pngCard'),{backgroundColor:"#0f1720",scale:2});return new Promise(r=>cv.toBlob(r,'image/png'));}
 
+/* ===== subida de imagen (imgbb) ===== */
+const LS_IMG="streamhour.img"; // imgUrl + dataURL local (separado del config principal por tamaño/cuota)
+function fileToDataUrl(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file);});}
+function showImg(){const t=$('imgThumb');
+  if(state.imgDataUrl){t.src=state.imgDataUrl;t.style.display='inline-block';$('imgClear').classList.remove('hidden');}
+  else{t.removeAttribute('src');t.style.display='none';$('imgClear').classList.add('hidden');}}
+function saveImg(){if(state.viewer)return;try{localStorage.setItem(LS_IMG,JSON.stringify({u:state.imgUrl,d:state.imgDataUrl}));}catch(e){/* cuota: el dataURL puede ser grande */}}
+function restoreImg(){try{const s=JSON.parse(localStorage.getItem(LS_IMG));if(s){state.imgUrl=s.u||"";state.imgDataUrl=s.d||"";}}catch(e){}}
+async function handleImg(file){
+  if(!file)return;
+  state.imgDataUrl=await fileToDataUrl(file); // local → GIF sin CORS
+  showImg(); saveImg();
+  $('imgStatus').textContent=T[lang].imgUploading;
+  try{
+    const fd=new FormData(); fd.append('image',file);
+    const r=await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_KEY}&expiration=${IMG_TTL}`,{method:'POST',body:fd});
+    const j=await r.json();
+    if(j&&j.success&&j.data&&j.data.url){state.imgUrl=j.data.url;$('imgStatus').textContent=T[lang].imgUploaded;saveImg();buildOutputs();}
+    else throw new Error('imgbb');
+  }catch(e){state.imgUrl="";$('imgStatus').textContent=T[lang].imgError;}
+}
+function clearImg(){state.imgUrl="";state.imgDataUrl="";$('imgFile').value="";$('imgStatus').textContent="";showImg();saveImg();buildOutputs();}
+
 /* ===== i18n apply ===== */
 function applyI18n(){
   document.documentElement.lang=lang;
   document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=T[lang][e.dataset.i18n]||e.dataset.i18n);
+  document.querySelectorAll('[data-i18n-html]').forEach(e=>e.innerHTML=T[lang][e.dataset.i18nHtml]||e.dataset.i18nHtml);
   document.querySelectorAll('[data-i18n-ph]').forEach(e=>e.placeholder=T[lang][e.dataset.i18nPh]||"");
   [...$('langSeg').children].forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
-  $('toggleAll').textContent=state.showAll?T[lang].hideAll:T[lang].seeAll;
 }
 
 /* ===== init ===== */
@@ -543,7 +848,7 @@ function applyPreset(pr){
 }
 
 // listeners
-['date','time','srcTz','title','goodStart','goodEnd','margin','hideRed','showEmoji','groupTime'].forEach(id=>$(id).addEventListener('input',render));
+['date','time','srcTz','title','eventUrl','goodStart','goodEnd','margin','hideRed','showEmoji','groupTime'].forEach(id=>$(id).addEventListener('input',render));
 $('search').addEventListener('input',buildPicker);
 $('presetSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.preset=b.dataset.preset;applyPreset(b.dataset.preset);buildPicker();render();};
 $('selAll').onclick=()=>{state.preset="all";state.selected=new Set(REGIONS.map(r=>r.code));buildPicker();render();};
@@ -551,8 +856,9 @@ $('selNone').onclick=()=>{state.preset=null;state.selected=new Set();buildPicker
 $('langSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;lang=b.dataset.lang;applyI18n();buildPicker();render();};
 $('fmtTabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.fmt=b.dataset.fmt;
   [...$('fmtTabs').children].forEach(x=>x.classList.toggle('on',x===b));
-  ['text','md','email','png','map','link'].forEach(f=>$('pane'+f[0].toUpperCase()+f.slice(1)).style.display=state.fmt===f?"":"none");
-  if(state.fmt==='map')openMap();};
+  ['compose','text','md','email','png','map','link'].forEach(f=>$('pane'+f[0].toUpperCase()+f.slice(1)).style.display=state.fmt===f?"":"none");
+  if(state.fmt==='map')openMap();
+  if(state.fmt==='compose')openCompose();};
 $('mapModeSeg').onclick=e=>{const b=e.target.closest('button');if(!b||!window.StreamMap)return;
   [...$('mapModeSeg').children].forEach(x=>x.classList.toggle('on',x===b));
   StreamMap.setMode(b.dataset.mode==='3d').then(()=>refreshMapIfOpen());};
@@ -564,8 +870,31 @@ $('copyEmailRich').onclick=()=>copyRich(buildEmail());
 $('copyLink').onclick=()=>copyText(buildShareUrl());
 $('copyPng').onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':await pngBlob()})]);toast(T[lang].copiedImg);}catch(e){toast(T[lang].usePng);}};
 $('downloadPng').onclick=async()=>{const b=await pngBlob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download="event-timezones.png";a.click();toast(T[lang].downloaded);};
-$('toggleAll').onclick=()=>{state.showAll=!state.showAll;$('tablePanel').classList.toggle('hidden',!state.showAll);$('toggleAll').textContent=state.showAll?T[lang].hideAll:T[lang].seeAll;};
-
+$('imgFile').addEventListener('change',e=>handleImg(e.target.files[0]));
+$('imgClear').onclick=clearImg;
+	function eventSlug(){return (($('title').value.trim()||"event").replace(/\s+/g,"-").toLowerCase());}
+	$('genGif').onclick=async()=>{
+	  const btn=$('genGif'),old=btn.textContent;btn.disabled=true;btn.textContent=T[lang].gifBuilding;
+	  $('imgStatus').textContent="";
+	  try{
+	    const blob=await buildGifBlob(),url=URL.createObjectURL(blob);
+	    const img=$('gifPreview');img.src=url;img.classList.remove('hidden');
+	    const a=$('downloadGif');a.href=url;a.download=eventSlug()+".gif";a.classList.remove('hidden');
+	    toast(T[lang].gifReady);
+	  }catch(e){console.error(e);toast(T[lang].gifError);}
+	  finally{btn.disabled=false;btn.textContent=old;}
+	};
+	$('genMp4').onclick=async()=>{
+	  const btn=$('genMp4'),old=btn.textContent;btn.disabled=true;btn.textContent=T[lang].mp4Building;
+	  $('imgStatus').textContent="";
+	  try{
+	    const blob=await buildMp4Blob(),url=URL.createObjectURL(blob);
+	    const video=$('mp4Preview');video.src=url;video.classList.remove('hidden');video.load();
+	    const a=$('downloadMp4');a.href=url;a.download=eventSlug()+".mp4";a.classList.remove('hidden');
+	    toast(T[lang].mp4Ready);
+	  }catch(e){console.error(e);toast(T[lang].mp4Error);}
+	  finally{btn.disabled=false;btn.textContent=old;}
+	};
 window.addEventListener('hashchange',()=>location.reload());
 
 /* ===== boot ===== */
@@ -575,23 +904,25 @@ function boot(){
   if(S){
     state.viewer=true;
     lang=S.l||lang;
-    $('title').value=S.t||""; $('date').value=S.d; $('time').value=S.ti; $('srcTz').value=S.tz;
+    $('title').value=S.t||""; $('eventUrl').value=S.u||""; $('date').value=S.d; $('time').value=S.ti; $('srcTz').value=S.tz;
     $('goodStart').value=S.gs; $('goodEnd').value=S.ge; $('margin').value=S.m;
     $('hideRed').checked=!!S.he; $('showEmoji').checked=!!S.se; $('groupTime').checked=!!S.g;
     if("p" in S)state.preset=S.p;
     state.selected=new Set((S.c||[]).filter(c=>byCode[c]));
+    if(S.img){state.imgUrl=S.img;const vb=$('vBanner'),vl=$('vBannerLink');vb.src=S.img;vl.classList.add('show');} // banner del evento
     // UI modo visor
     document.body.classList.add('viewer'); // centra verticalmente la vista simplificada
     $('topbar').classList.add('hidden'); // sin título, subtítulo ni barra de idioma
     $('editor').classList.add('hidden');
     $('exportPanel').classList.add('hidden');
     $('viewerHero').classList.remove('hidden');
-    $('tablePanel').classList.add('hidden'); // oculta hasta "ver todos"
-    $('tableDetails').open=true; // en visor, al revelarla ya sale expandida
+    $('tablePanel').classList.add('hidden');
   } else {
     loadState(); // restaura config previa si existe (no en modo visor)
+    restoreImg(); showImg();
   }
   applyI18n(); buildPicker(); render();
+  if(!state.viewer) openCompose(); // compose es la pestaña por defecto → monta el mapa (diferido)
 }
 boot();
 </script>

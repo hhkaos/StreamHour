@@ -154,12 +154,21 @@
     if(!view) await setMode(is3D); else refresh(payload);
   }
   function update(payload){ last=payload; if(view) refresh(payload); }
-  async function screenshot(){
-    if(!view) return;
+  // captura el lienzo WebGL actual como dataURL PNG (sin descargar). null si no hay vista.
+  async function capture(){
+    if(!view) return null;
+    await view.when();
+    // espera a que terminen de cargar tiles/etiquetas para no capturar a medias
+    if(view.updating){ await new Promise(res=>{ const h=view.watch('updating',u=>{ if(!u){ h.remove(); res(); } }); }); }
     const shot=await view.takeScreenshot({ format:"png" });
-    const a=document.createElement('a');
-    a.href=shot.dataUrl; a.download="event-timezones-map.png"; a.click();
+    return shot.dataUrl;
   }
+  async function screenshot(){
+    const url=await capture(); if(!url) return;
+    const a=document.createElement('a');
+    a.href=url; a.download="event-timezones-map.png"; a.click();
+  }
+  function resize(){ if(view && typeof view.resize==='function') view.resize(); }
 
-  window.StreamMap={ open, update, setMode, screenshot, is3D:()=>is3D };
+  window.StreamMap={ open, update, setMode, screenshot, capture, resize, is3D:()=>is3D };
 })();
