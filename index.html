@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StreamHour — local time of your event in every country</title>
+<style>
+  :root{
+    --bg:#0f1720; --panel:#16212e; --panel2:#1d2a3a; --line:#27384c;
+    --txt:#e6edf3; --muted:#8aa0b6; --accent:#2dd4a7; --accent2:#1f9d80;
+    --green:#1f9d55; --yellow:#caa12a; --red:#c0392b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt)}
+  header{padding:22px 20px 6px; max-width:1080px; margin:0 auto; display:flex; justify-content:space-between; align-items:flex-start; gap:16px}
+  h1{font-size:21px; margin:0 0 4px}
+  .sub{color:var(--muted); margin:0}
+  main{max-width:1080px; margin:0 auto; padding:0 20px 60px}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px}
+  .row{display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end}
+  .field{display:flex; flex-direction:column; gap:5px}
+  label{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px}
+  input,select{background:var(--panel2); border:1px solid var(--line); color:var(--txt); border-radius:8px; padding:9px 10px; font:inherit; min-width:140px}
+  input:focus,select:focus{outline:2px solid var(--accent2)}
+  button{background:var(--panel2); border:1px solid var(--line); color:var(--txt); border-radius:8px; padding:9px 13px; font:inherit; cursor:pointer; transition:.12s}
+  button:hover{border-color:var(--accent2); background:#223247}
+  button.primary{background:var(--accent2); border-color:var(--accent2); color:#04130e; font-weight:600}
+  button.primary:hover{background:var(--accent)}
+  .seg{display:inline-flex; flex-wrap:wrap; border:1px solid var(--line); border-radius:8px; overflow:hidden}
+  .seg button{border:none; border-radius:0; border-right:1px solid var(--line)}
+  .seg button.on{background:var(--accent2); color:#04130e; font-weight:600}
+  .chk{display:flex; align-items:center; gap:8px; font-size:14px; cursor:pointer}
+  .chk input{min-width:auto}
+  .small{font-size:12px; color:var(--muted)}
+  table{border-collapse:collapse; width:100%; margin-top:4px}
+  th,td{text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); white-space:nowrap}
+  th{color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.4px}
+  .flag{font-size:18px}
+  .timecell{font-variant-numeric:tabular-nums; font-weight:600}
+  .badge{font-size:12px; color:var(--muted)}
+  textarea{width:100%; min-height:170px; background:var(--panel2); border:1px solid var(--line); color:var(--txt); border-radius:8px; padding:12px; font:13px/1.5 ui-monospace,Menlo,monospace; resize:vertical}
+  .tabs{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px}
+  .tabs button.on, .seg button.on{background:var(--accent2); color:#04130e; font-weight:600; border-color:var(--accent2)}
+  .toolbar{display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; align-items:center}
+  .pickwrap{display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; max-height:260px; overflow:auto}
+  .pick{display:inline-flex; align-items:center; gap:6px; padding:5px 9px; border:1px solid var(--line); border-radius:999px; cursor:pointer; user-select:none; font-size:13px; background:var(--panel2)}
+  .pick.on{background:var(--accent2); color:#04130e; border-color:var(--accent2); font-weight:600}
+  .pick .star{font-size:11px; opacity:.8}
+  details{margin-top:10px}
+  summary{cursor:pointer; color:var(--muted)}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}}
+  #emailPreview{background:#fff; color:#111; padding:14px; border-radius:8px; overflow:auto}
+  #emailPreview table{width:auto}
+  #emailPreview th,#emailPreview td{border:1px solid #ddd; padding:6px 10px; color:#111}
+  .toast{position:fixed; bottom:22px; left:50%; transform:translateX(-50%); background:var(--accent); color:#04130e; padding:10px 16px; border-radius:8px; font-weight:600; opacity:0; pointer-events:none; transition:.2s; z-index:9}
+  .toast.show{opacity:1}
+  /* viewer */
+  .viewer-hero{text-align:center; padding:14px 0 4px}
+  .viewer-hero .big{font-size:34px; font-weight:800; margin:6px 0; font-variant-numeric:tabular-nums}
+  .viewer-hero .tz{color:var(--muted); font-size:14px}
+  .origin{display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:center; color:var(--muted); font-size:14px; margin-top:6px}
+  .origin a{color:var(--accent)}
+  body.viewer main{min-height:100vh; display:flex; flex-direction:column; justify-content:center; padding-top:20px}
+  #mapView{height:540px; width:100%; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--panel2)}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<header id="topbar">
+  <div>
+    <h1 id="appTitle">🌍 StreamHour</h1>
+    <p class="sub" data-i18n="subtitle"></p>
+  </div>
+  <div class="seg" id="langSeg">
+    <button data-lang="es">ES</button>
+    <button data-lang="en">EN</button>
+  </div>
+</header>
+
+<main>
+  <!-- ===== EDITOR ===== -->
+  <div id="editor">
+    <section class="panel">
+      <div class="row">
+        <div class="field"><label data-i18n="fecha"></label><input type="date" id="date"></div>
+        <div class="field"><label data-i18n="hora"></label><input type="time" id="time" value="18:00"></div>
+        <div class="field"><label data-i18n="srcTz"></label><select id="srcTz"></select></div>
+        <div class="field"><label data-i18n="evName"></label><input type="text" id="title" data-i18n-ph="evNamePh"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="field" style="margin-bottom:6px"><label data-i18n="presetsLbl"></label>
+        <div class="seg" id="presetSeg">
+          <button data-preset="hispano" class="on" data-i18n="pHispano"></button>
+          <button data-preset="esri" data-i18n="pEsri"></button>
+          <button data-preset="esri-hispano" data-i18n="pEsriHis"></button>
+          <button data-preset="curated" data-i18n="pCurated"></button>
+          <button data-preset="all" data-i18n="pAll"></button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <input type="text" id="search" data-i18n-ph="searchPh" style="flex:1; min-width:180px">
+        <button id="selAll" data-i18n="markAll"></button>
+        <button id="selNone" data-i18n="markNone"></button>
+      </div>
+      <details>
+        <summary><span id="selCount">0</span> <span data-i18n="selected"></span></summary>
+        <div class="pickwrap" id="picker"></div>
+      </details>
+    </section>
+
+    <section class="panel">
+      <div class="row" style="gap:24px">
+        <div class="field"><label data-i18n="goodLbl"></label>
+          <div style="display:flex; gap:8px; align-items:center">
+            <input type="number" id="goodStart" value="8" min="0" max="23" style="min-width:64px">
+            <span class="small" data-i18n="to"></span>
+            <input type="number" id="goodEnd" value="22" min="1" max="24" style="min-width:64px">
+          </div>
+        </div>
+        <div class="field"><label data-i18n="marginLbl"></label><input type="number" id="margin" value="2" min="0" max="6" style="min-width:80px"></div>
+        <div class="field"><label data-i18n="filterLbl"></label><label class="chk"><input type="checkbox" id="hideRed"> <span data-i18n="hideRed"></span></label></div>
+        <div class="field"><label data-i18n="emojiLbl"></label><label class="chk"><input type="checkbox" id="showEmoji" checked> <span data-i18n="incEmoji"></span></label></div>
+        <div class="field"><label data-i18n="groupLbl"></label><label class="chk"><input type="checkbox" id="groupTime"> <span data-i18n="groupTime"></span></label></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== VIEWER HERO (solo modo visor) ===== -->
+  <section class="panel hidden" id="viewerHero">
+    <div class="viewer-hero">
+      <div id="vEventName" style="font-size:18px; font-weight:700"></div>
+      <div class="big" id="vYourTime"></div>
+      <div class="tz"><span data-i18n="yourTime"></span> · <span id="vYourTz"></span></div>
+      <div class="origin">
+        <span><span data-i18n="emittedFrom"></span> <strong id="vOrigin"></strong></span>
+        <a id="vVerify" target="_blank" rel="noopener" data-i18n="verify"></a>
+      </div>
+      <div style="margin-top:14px">
+        <button id="toggleAll" data-i18n="seeAll"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== TABLA ===== -->
+  <section class="panel" id="tablePanel">
+    <details id="tableDetails">
+      <summary data-i18n="tablePreview"></summary>
+      <div id="eventLine" class="small" style="margin:8px 0"></div>
+      <div style="overflow:auto">
+        <table id="resultTable">
+          <thead><tr>
+            <th></th><th data-i18n="thCountry"></th>
+            <th data-i18n="thLocal"></th><th data-i18n="thDate"></th><th></th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <!-- ===== EXPORT (solo editor) ===== -->
+  <section class="panel" id="exportPanel">
+    <div class="tabs" id="fmtTabs">
+      <button data-fmt="text" class="on" data-i18n="fmtText"></button>
+      <button data-fmt="md" data-i18n="fmtMd"></button>
+      <button data-fmt="email" data-i18n="fmtEmail"></button>
+      <button data-fmt="png" data-i18n="fmtPng"></button>
+      <button data-fmt="map" data-i18n="fmtMap"></button>
+      <button data-fmt="link" data-i18n="fmtLink"></button>
+    </div>
+
+    <div id="paneText">
+      <textarea id="outText" readonly></textarea>
+      <div class="toolbar"><button class="primary" id="copyText" data-i18n="copy"></button><span class="small" data-i18n="hintText"></span></div>
+    </div>
+    <div id="paneMd" style="display:none">
+      <textarea id="outMd" readonly></textarea>
+      <div class="toolbar"><button class="primary" id="copyMd" data-i18n="copy"></button><span class="small" data-i18n="hintMd"></span></div>
+    </div>
+    <div id="paneEmail" style="display:none">
+      <div class="grid2">
+        <div><label class="small">HTML</label><textarea id="outEmail" readonly></textarea></div>
+        <div><label class="small" data-i18n="preview"></label><div id="emailPreview"></div></div>
+      </div>
+      <div class="toolbar">
+        <button class="primary" id="copyEmailRich" data-i18n="copyFmt"></button>
+        <button id="copyEmailHtml" data-i18n="copyHtml"></button>
+        <span class="small" data-i18n="hintEmail"></span>
+      </div>
+    </div>
+    <div id="panePng" style="display:none">
+      <div id="pngCard" style="display:inline-block; background:#0f1720; padding:18px; border-radius:12px"></div>
+      <div class="toolbar">
+        <button class="primary" id="copyPng" data-i18n="copyImg"></button>
+        <button id="downloadPng" data-i18n="download"></button>
+        <span class="small" data-i18n="hintPng"></span>
+      </div>
+    </div>
+    <div id="paneMap" style="display:none">
+      <div class="toolbar">
+        <div class="seg" id="mapModeSeg">
+          <button data-mode="2d" class="on" data-i18n="map2d"></button>
+          <button data-mode="3d" data-i18n="map3d"></button>
+        </div>
+        <button class="primary" id="downloadMapPng" data-i18n="downloadMap"></button>
+        <span class="small" data-i18n="hintMap"></span>
+      </div>
+      <div id="mapView"></div>
+      <div class="small" style="margin-top:8px" data-i18n="mapSrcNote"></div>
+    </div>
+    <div id="paneLink" style="display:none">
+      <textarea id="outLink" readonly style="min-height:80px"></textarea>
+      <div class="toolbar">
+        <button class="primary" id="copyLink" data-i18n="copy"></button>
+        <a id="openLink" target="_blank" rel="noopener" data-i18n="openViewer"></a>
+        <span class="small" data-i18n="hintLink"></span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="data.js"></script>
+<script src="map.js"></script>
+<script>
+/* ===== i18n ===== */
+const T={
+ es:{subtitle:"Elige fecha/hora del evento → genera la tabla por país → comparte o copia.",
+  fecha:"Fecha del evento",hora:"Hora",srcTz:"Zona horaria de esa hora",evName:"Nombre del evento (opcional)",evNamePh:"Webinar de bienvenida",
+  presetsLbl:"Preset de países",pHispano:"🌎 Hispanohablantes",pEsri:"📍 Esri (presencia)",pEsriHis:"📍 Esri hispano",pCurated:"⭐ Curada",pAll:"Todos",
+  searchPh:"Buscar país…",markAll:"Marcar todos",markNone:"Ninguno",selected:"seleccionados",
+  goodLbl:"🟢 Hora buena (desde / hasta)",to:"a",marginLbl:"🟡 Margen aceptable (h)",filterLbl:"Filtro",hideRed:"Ocultar 🔴",emojiLbl:"Emojis",incEmoji:"Incluir emoji",groupLbl:"Vista",groupTime:"Agrupar por hora",thCountries:"Países",
+  fmtText:"📝 Texto",fmtMd:"🔠 Markdown",fmtEmail:"✉️ Email",fmtPng:"🖼️ Imagen",fmtMap:"🗺️ Mapa",fmtLink:"🔗 Enlace",
+  map2d:"🗺️ 2D",map3d:"🌐 3D",downloadMap:"⬇️ Descargar mapa",hintMap:"Cada franja muestra su hora local; en 3D, el widget ajusta la luz solar.",mapSrcNote:"📡 El marcador rojo indica la ubicación de retransmisión (zona horaria de origen).",
+  copy:"📋 Copiar",copyFmt:"📋 Copiar con formato",copyHtml:"Copiar HTML",copyImg:"📋 Copiar imagen",download:"⬇️ Descargar",preview:"Vista previa",openViewer:"Abrir vista visor ↗",
+  hintText:"Para X, WhatsApp, Telegram, YouTube.",hintMd:"Para Discord, foros, Notion.",hintEmail:"Pega la tabla con formato en Gmail/Outlook.",hintPng:"Para Instagram y redes sin texto.",hintLink:"Pega este enlace en tu anuncio: cada persona verá su hora local.",
+  thCountry:"País",thLocal:"Hora local",thDate:"Fecha local",tablePreview:"👁️ Vista previa de la tabla",linkCta:"Mira tu hora local",
+  copied:"✅ Copiado",copiedFmt:"✅ Copiado con formato",copiedImg:"✅ Imagen copiada",downloaded:"✅ Descargado",noCopy:"⚠️ No se pudo copiar",noRich:"⚠️ Navegador sin copia con formato — usa el HTML",usePng:"⚠️ Usa Descargar",
+  yourTime:"Tu hora local",emittedFrom:"Hora de referencia:",verify:"Verificar en timeanddate ↗",seeAll:"🌐 Ver todos los países",hideAll:"Ocultar países",openEditor:"Abrir editor",
+  locale:"es-ES"},
+ en:{subtitle:"Pick the event date/time → generate the per-country table → share or copy.",
+  fecha:"Event date",hora:"Time",srcTz:"Timezone of that time",evName:"Event name (optional)",evNamePh:"Welcome webinar",
+  presetsLbl:"Country preset",pHispano:"🌎 Spanish-speaking",pEsri:"📍 Esri (presence)",pEsriHis:"📍 Esri Spanish",pCurated:"⭐ Curated",pAll:"All",
+  searchPh:"Search country…",markAll:"Select all",markNone:"None",selected:"selected",
+  goodLbl:"🟢 Good hours (from / to)",to:"to",marginLbl:"🟡 Acceptable margin (h)",filterLbl:"Filter",hideRed:"Hide 🔴",emojiLbl:"Emoji",incEmoji:"Include emoji",groupLbl:"View",groupTime:"Group by time",thCountries:"Countries",
+  fmtText:"📝 Text",fmtMd:"🔠 Markdown",fmtEmail:"✉️ Email",fmtPng:"🖼️ Image",fmtMap:"🗺️ Map",fmtLink:"🔗 Link",
+  map2d:"🗺️ 2D",map3d:"🌐 3D",downloadMap:"⬇️ Download map",hintMap:"Each band shows its local time; in 3D the widget adjusts sunlight.",mapSrcNote:"📡 The red marker marks the broadcast location (source timezone).",
+  copy:"📋 Copy",copyFmt:"📋 Copy formatted",copyHtml:"Copy HTML",copyImg:"📋 Copy image",download:"⬇️ Download",preview:"Preview",openViewer:"Open viewer ↗",
+  hintText:"For X, WhatsApp, Telegram, YouTube.",hintMd:"For Discord, forums, Notion.",hintEmail:"Paste the formatted table into Gmail/Outlook.",hintPng:"For Instagram and text-less networks.",hintLink:"Paste this link in your announcement: everyone sees their local time.",
+  thCountry:"Country",thLocal:"Local time",thDate:"Local date",tablePreview:"👁️ Table preview",linkCta:"See your local time",
+  copied:"✅ Copied",copiedFmt:"✅ Copied formatted",copiedImg:"✅ Image copied",downloaded:"✅ Downloaded",noCopy:"⚠️ Couldn't copy",noRich:"⚠️ Browser can't copy formatted — use HTML",usePng:"⚠️ Use Download",
+  yourTime:"Your local time",emittedFrom:"Reference time:",verify:"Verify on timeanddate ↗",seeAll:"🌐 See all countries",hideAll:"Hide countries",openEditor:"Open editor",
+  locale:"en-US"}
+};
+let lang = (navigator.language||"en").startsWith("es")?"es":"en";
+
+/* ===== estado ===== */
+const byCode=Object.fromEntries(REGIONS.map(r=>[r.code,r]));
+const state={selected:new Set(REGIONS.filter(r=>r.tags.includes("hispano")).map(r=>r.code)), preset:"hispano", fmt:"text", viewer:false, showAll:false};
+function applyPresetHighlight(){[...$('presetSeg').children].forEach(b=>b.classList.toggle('on',b.dataset.preset===state.preset));}
+
+/* emoji flags don't render on Windows → fall back to ISO2 code (e.g. "ES").
+   Detect via canvas: a real flag emoji paints colored pixels; the letter
+   fallback paints monochrome text. */
+function supportsEmojiFlags(){
+  try{const c=document.createElement('canvas');c.width=c.height=16;
+    const ctx=c.getContext('2d');ctx.font='16px sans-serif';ctx.fillText('🇪🇸',-2,14);
+    const d=ctx.getImageData(0,0,16,16).data;
+    for(let i=0;i<d.length;i+=4){if(d[i+3]&&(d[i]!==d[i+1]||d[i+1]!==d[i+2]))return true;}
+    return false;}catch(e){return true;}
+}
+const FLAG_OK=supportsEmojiFlags();
+const fdisp=r=>FLAG_OK?r.flag:r.code;
+const $=id=>document.getElementById(id);
+
+/* ===== TZ helpers ===== */
+function tzOffset(tz,date){
+  const dtf=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const p={};dtf.formatToParts(date).forEach(x=>p[x.type]=x.value);
+  return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second)-date.getTime();
+}
+function zonedToInstant(dateStr,timeStr,tz){
+  const [y,mo,d]=dateStr.split('-').map(Number),[h,mi]=timeStr.split(':').map(Number);
+  let utc=Date.UTC(y,mo-1,d,h,mi);
+  let off=tzOffset(tz,new Date(utc)); off=tzOffset(tz,new Date(utc-off));
+  return new Date(utc-off);
+}
+function partsInTz(instant,tz){
+  const dtf=new Intl.DateTimeFormat(T[lang].locale,{timeZone:tz,hourCycle:'h23',weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  const p={};dtf.formatToParts(instant).forEach(x=>p[x.type]=x.value);return p;
+}
+function hourInTz(instant,tz){return +new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',hour:'2-digit'}).format(instant);}
+function dayDelta(instant,tz,base){
+  const ymd=new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(instant);
+  const a=Date.UTC(...ymd.split('-').map((v,i)=>i===1?v-1:+v));
+  const b=Date.UTC(...base.split('-').map((v,i)=>i===1?v-1:+v));
+  return Math.round((a-b)/86400000);
+}
+function classify(h){const gs=+$('goodStart').value,ge=+$('goodEnd').value,m=+$('margin').value;
+  if(h>=gs&&h<ge)return{emoji:"🟢",level:"green"};
+  if(h>=gs-m&&h<ge+m)return{emoji:"🟡",level:"yellow"};
+  return{emoji:"🔴",level:"red"};}
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const deltaTxt=d=>d>0?` (+${d}d)`:d<0?` (${d}d)`:"";
+const cname=r=>r[lang]||r.es;
+
+/* ===== compute ===== */
+let rows=[];
+function instantNow(){const d=$('date').value,t=$('time').value,tz=$('srcTz').value;return (d&&t)?zonedToInstant(d,t,tz):null;}
+function compute(){
+  const inst=instantNow(); if(!inst)return [];
+  const base=$('date').value;
+  const list=[...state.selected].map(c=>byCode[c]).filter(Boolean);
+  list.sort((a,b)=>tzOffset(a.tz,inst)-tzOffset(b.tz,inst));
+  return list.map(r=>{const p=partsInTz(inst,r.tz),h=hourInTz(inst,r.tz),cl=classify(h);
+    return {...r,hour:h,time:`${p.hour}:${p.minute}`,dateLocal:`${cap(p.weekday)} ${p.day} ${p.month}`,delta:dayDelta(inst,r.tz,base),...cl};});
+}
+function eventLine(){
+  const inst=instantNow(); if(!inst)return "";
+  const tz=$('srcTz').value,t=$('title').value.trim(),p=partsInTz(inst,tz);
+  const place=byCode[Object.keys(byCode).find(c=>byCode[c].tz===tz)]?.cap || tz.split('/').pop().replace(/_/g,' ');
+  return `📅 ${t?t+" — ":""}${cap(p.weekday)} ${p.day} ${p.month} ${p.year}, ${p.hour}:${p.minute} (${place})`;
+}
+
+/* ===== render ===== */
+function render(){
+  rows=compute();
+  applyPresetHighlight();
+  $('eventLine').textContent=eventLine();
+  const hideRed=$('hideRed').checked, showEmoji=$('showEmoji').checked;
+  const tb=$('tbody'); tb.innerHTML="";
+  if(grouping()){
+    groups().forEach(g=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td class="flag">×${g.members.length}</td><td>${gNames(g)}</td>
+        <td class="timecell">${g.time}</td><td class="badge">${g.dateLocal}${deltaTxt(g.delta)}</td><td>${showEmoji?g.emoji:""}</td>`;
+      tb.appendChild(tr);
+    });
+  } else {
+    visibleRows().forEach(r=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td class="flag">${fdisp(r)}</td><td title="${r.cap}">${cname(r)}</td>
+        <td class="timecell">${r.time}</td><td class="badge">${r.dateLocal}${deltaTxt(r.delta)}</td><td>${showEmoji?r.emoji:""}</td>`;
+      tb.appendChild(tr);
+    });
+  }
+  if(!state.viewer) buildOutputs();
+  if(!state.viewer) refreshMapIfOpen();
+  if(state.viewer) renderViewer();
+  saveState();
+}
+function visibleRows(){const hr=$('hideRed').checked;return rows.filter(r=>!(hr&&r.level==="red"));}
+
+/* ===== group by local time ===== */
+const grouping=()=>$('groupTime').checked;
+function groups(){ // collapse countries sharing the same local time (same offset → same time/date/delta/level)
+  const m=new Map();
+  visibleRows().forEach(r=>{const k=r.time+"|"+r.delta;
+    if(!m.has(k))m.set(k,{time:r.time,dateLocal:r.dateLocal,delta:r.delta,emoji:r.emoji,level:r.level,hour:r.hour,members:[]});
+    m.get(k).members.push(r);});
+  return [...m.values()]; // visibleRows is offset-sorted → insertion order is time-ascending
+}
+const gNames=g=>g.members.map(r=>`${fdisp(r)} ${cname(r)}`).join(", ");
+const gFlags=g=>g.members.map(fdisp).join(" ");
+
+/* ===== persistence (localStorage) ===== */
+const LS_KEY="streamhour.v1";
+function curConfig(){return {t:$('title').value,d:$('date').value,ti:$('time').value,tz:$('srcTz').value,
+  gs:$('goodStart').value,ge:$('goodEnd').value,m:$('margin').value,
+  he:$('hideRed').checked,se:$('showEmoji').checked,g:$('groupTime').checked,p:state.preset,c:[...state.selected],l:lang};}
+function saveState(){if(state.viewer)return;try{localStorage.setItem(LS_KEY,JSON.stringify(curConfig()));}catch(e){}}
+function loadState(){try{const s=JSON.parse(localStorage.getItem(LS_KEY));if(!s)return false;
+  if(s.l)lang=s.l;
+  if(s.t!=null)$('title').value=s.t;
+  if(s.d)$('date').value=s.d; if(s.ti)$('time').value=s.ti; if(s.tz)$('srcTz').value=s.tz;
+  if(s.gs!=null)$('goodStart').value=s.gs; if(s.ge!=null)$('goodEnd').value=s.ge; if(s.m!=null)$('margin').value=s.m;
+  $('hideRed').checked=!!s.he; $('showEmoji').checked=!!s.se; $('groupTime').checked=!!s.g;
+  if("p" in s)state.preset=s.p;
+  if(Array.isArray(s.c))state.selected=new Set(s.c.filter(c=>byCode[c]));
+  return true;}catch(e){return false;}}
+
+/* ===== outputs ===== */
+function buildText(){const e=$('showEmoji').checked;const L=[eventLine(),""];
+  if(grouping())groups().forEach(g=>L.push(`${g.time}${deltaTxt(g.delta)}${e?" "+g.emoji:""} — ${gNames(g)}`));
+  else visibleRows().forEach(r=>L.push(`${fdisp(r)} ${cname(r)}: ${r.time}${deltaTxt(r.delta)}${e?" "+r.emoji:""}`));
+  return L.join("\n").trim()+`\n\n🔗 ${T[lang].linkCta}: ${buildShareUrl()}`;}
+function buildMd(){const e=$('showEmoji').checked;let o=eventLine()+"\n\n";
+  if(grouping()){
+    o+=`| ${T[lang].thLocal} | ${T[lang].thCountries} |${e?" |":""}\n|---|---|${e?"---|":""}\n`;
+    groups().forEach(g=>o+=`| ${g.time}${deltaTxt(g.delta)} | ${gNames(g)} |${e?" "+g.emoji+" |":""}\n`);
+  } else {
+    o+=`| ${T[lang].thCountry} | ${T[lang].thLocal} |${e?" |":""}\n|---|---|${e?"---|":""}\n`;
+    visibleRows().forEach(r=>o+=`| ${fdisp(r)} ${cname(r)} | ${r.time}${deltaTxt(r.delta)} |${e?" "+r.emoji+" |":""}\n`);
+  }
+  return o.trim()+`\n\n🔗 [${T[lang].linkCta}](${buildShareUrl()})`;}
+const esc=s=>(""+s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+function buildEmail(){const e=$('showEmoji').checked,c={green:"#1f9d55",yellow:"#caa12a",red:"#c0392b"};
+  const td="border:1px solid #ddd;padding:6px 10px";
+  let h=`<div style="font-family:Arial,sans-serif;color:#111"><p style="font-size:15px;margin:0 0 10px"><strong>${esc(eventLine())}</strong></p><table style="border-collapse:collapse;font-size:14px">`;
+  if(grouping()){
+    h+=`<tr style="background:#f0f3f6"><th style="${td};text-align:left">${T[lang].thLocal}</th><th style="${td};text-align:left">${T[lang].thCountries}</th>${e?`<th style="${td}"></th>`:""}</tr>`;
+    groups().forEach(g=>h+=`<tr><td style="${td};font-weight:bold;white-space:nowrap">${g.time}${deltaTxt(g.delta)}</td><td style="${td}">${esc(gNames(g))}</td>${e?`<td style="${td};color:${c[g.level]}">${g.emoji}</td>`:""}</tr>`);
+  } else {
+    h+=`<tr style="background:#f0f3f6"><th style="${td};text-align:left">${T[lang].thCountry}</th><th style="${td};text-align:left">${T[lang].thLocal}</th>${e?`<th style="${td}"></th>`:""}</tr>`;
+    visibleRows().forEach(r=>h+=`<tr><td style="${td}">${fdisp(r)} ${esc(cname(r))}</td><td style="${td};font-weight:bold">${r.time}${deltaTxt(r.delta)}</td>${e?`<td style="${td};color:${c[r.level]}">${r.emoji}</td>`:""}</tr>`);
+  }
+  return h+`</table><p style="font-size:13px;margin:12px 0 0"><a href="${buildShareUrl()}" style="color:#1f6feb">🔗 ${esc(T[lang].linkCta)}</a></p></div>`;}
+function buildPngCard(){const e=$('showEmoji').checked;let h=`<div style="font-family:system-ui,sans-serif;color:#e6edf3;min-width:340px;max-width:560px"><div style="font-size:15px;font-weight:700;margin-bottom:12px">${esc(eventLine())}</div>`;
+  if(grouping())groups().forEach(g=>h+=`<div style="padding:6px 0;border-bottom:1px solid #27384c"><div style="font-weight:700;font-variant-numeric:tabular-nums">${g.time}${deltaTxt(g.delta)} ${e?g.emoji:""}</div><div style="font-size:14px;color:#c6d2de">${esc(gNames(g))}</div></div>`);
+  else visibleRows().forEach(r=>h+=`<div style="display:flex;justify-content:space-between;gap:18px;padding:6px 0;border-bottom:1px solid #27384c"><span style="font-size:15px">${fdisp(r)} ${esc(cname(r))}</span><span style="font-weight:700;font-variant-numeric:tabular-nums">${r.time}${deltaTxt(r.delta)} ${e?r.emoji:""}</span></div>`);
+  return h+`</div>`;}
+function buildOutputs(){
+  $('outText').value=buildText(); $('outMd').value=buildMd();
+  const em=buildEmail(); $('outEmail').value=em; $('emailPreview').innerHTML=em;
+  $('pngCard').innerHTML=buildPngCard();
+  const url=buildShareUrl(); $('outLink').value=url; $('openLink').href=url;
+}
+
+/* ===== share URL ===== */
+function buildShareUrl(){
+  const S={t:$('title').value.trim(),d:$('date').value,ti:$('time').value,tz:$('srcTz').value,
+    c:[...state.selected],gs:+$('goodStart').value,ge:+$('goodEnd').value,m:+$('margin').value,
+    he:$('hideRed').checked?1:0,se:$('showEmoji').checked?1:0,g:$('groupTime').checked?1:0,p:state.preset,l:lang};
+  const b64=btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  return location.origin+location.pathname+"#v="+b64;
+}
+function parseShare(){
+  const h=location.hash; if(!h.startsWith("#v="))return null;
+  try{return JSON.parse(decodeURIComponent(escape(atob(h.slice(3)))));}catch(e){return null;}
+}
+// timeanddate numeric city ids for the common source zones (verified).
+// iso stays UTC (robust); p1 = the source city so the page shows the event time
+// in the origin zone, not UTC. Unmapped source zones fall back to the UTC view.
+const TAD_ID={"Europe/Madrid":141,"Europe/London":136,"America/New_York":179,
+  "America/Los_Angeles":137,"America/Mexico_City":155};
+function tdLink(){
+  const inst=instantNow(); if(!inst)return "#";
+  const iso=inst.toISOString().slice(0,16).replace(/[-:]/g,"")+"00"; // YYYYMMDDTHHMMSS UTC
+  const id=TAD_ID[$('srcTz').value];
+  // converter.html: iso is UTC, p1/p2 are display-only cities → instant stays
+  // correct while showing the origin zone (p1) and UTC (p2) side by side.
+  if(id) return `https://www.timeanddate.com/worldclock/converter.html?iso=${iso}&p1=${id}&p2=1440`;
+  // fallback: fixedtime in UTC (here iso is interpreted as the p1=1440=UTC zone).
+  const msg=encodeURIComponent($('title').value.trim()||"Event");
+  return `https://www.timeanddate.com/worldclock/fixedtime.html?msg=${msg}&iso=${iso}&p1=1440`;
+}
+
+/* ===== mapa (ArcGIS 2D/3D) ===== */
+// coords [lon,lat] de las zonas de origen comunes (data.js no trae coordenadas).
+const SRC_COORDS={"Europe/Madrid":[-3.70,40.42],"Europe/London":[-0.13,51.51],
+  "America/New_York":[-74.01,40.71],"America/Los_Angeles":[-118.24,34.05],
+  "America/Mexico_City":[-99.13,19.43],"UTC":[0,0]};
+function srcCoords(tz){
+  if(SRC_COORDS[tz])return SRC_COORDS[tz];
+  // fallback: longitud aproximada según el offset actual, latitud media
+  const off=tzOffset(tz,instantNow()||new Date())/3600000;
+  return [Math.max(-179,Math.min(179,off*15)),20];
+}
+// ¿está el hemisferio (repr. por tz) en horario de verano en este instante?
+// std = offset menor de enero/julio; DST activo si el offset actual != std.
+function dstActive(tz,inst){
+  const y=inst.getUTCFullYear();
+  const jan=tzOffset(tz,new Date(Date.UTC(y,0,1))),jul=tzOffset(tz,new Date(Date.UTC(y,6,1)));
+  return tzOffset(tz,inst)!==Math.min(jan,jul);
+}
+function mapPayload(){
+  const inst=instantNow(); if(!inst)return null;
+  const srcTz=$('srcTz').value, sp=partsInTz(inst,srcTz);
+  const place=byCode[Object.keys(byCode).find(c=>byCode[c].tz===srcTz)]?.cap || srcTz.split('/').pop().replace(/_/g,' ');
+  const c=srcCoords(srcTz);
+  return {utcMinutes:inst.getUTCHours()*60+inst.getUTCMinutes(),
+    eventInstantMs:inst.getTime(),
+    northernDst:dstActive("America/New_York",inst),
+    southernDst:dstActive("Australia/Sydney",inst),
+    source:{lon:c[0],lat:c[1],name:`${place} ${sp.hour}:${sp.minute}`}};
+}
+function openMap(){const p=mapPayload();if(p&&window.StreamMap)StreamMap.open(p);}
+function refreshMapIfOpen(){if(state.fmt==='map'){const p=mapPayload();if(p&&window.StreamMap)StreamMap.update(p);}}
+
+/* ===== viewer ===== */
+function renderViewer(){
+  const inst=instantNow(); if(!inst)return;
+  const myTz=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const p=partsInTz(inst,myTz), h=hourInTz(inst,myTz), cl=classify(h);
+  $('vEventName').textContent=$('title').value.trim();
+  $('vYourTime').textContent=`${p.hour}:${p.minute} ${$('showEmoji').checked?cl.emoji:""}`;
+  $('vYourTz').textContent=`${cap(p.weekday)} ${p.day} ${p.month} · ${myTz}`;
+  const srcTz=$('srcTz').value, sp=partsInTz(inst,srcTz);
+  const place=byCode[Object.keys(byCode).find(c=>byCode[c].tz===srcTz)]?.cap || srcTz.split('/').pop().replace(/_/g,' ');
+  $('vOrigin').textContent=`${sp.hour}:${sp.minute} · ${place}`;
+  $('vVerify').href=tdLink();
+}
+
+/* ===== picker ===== */
+function buildPicker(){
+  const q=($('search').value||"").toLowerCase().trim();
+  const p=$('picker'); p.innerHTML="";
+  REGIONS.filter(r=>!q||cname(r).toLowerCase().includes(q)||r.en.toLowerCase().includes(q)||r.cap.toLowerCase().includes(q))
+   .sort((a,b)=>cname(a).localeCompare(cname(b)))
+   .forEach(r=>{
+    const on=state.selected.has(r.code);
+    const star=r.tags.includes("esriOffice")?'🏢':r.tags.includes("esri")?'<span class="star">📍</span>':'';
+    const el=document.createElement('span');
+    el.className="pick"+(on?" on":"");
+    el.innerHTML=`${fdisp(r)} ${cname(r)} ${star}`;
+    el.onclick=()=>{on?state.selected.delete(r.code):state.selected.add(r.code);state.preset=null;buildPicker();render();};
+    p.appendChild(el);
+  });
+  $('selCount').textContent=state.selected.size;
+}
+
+/* ===== clipboard ===== */
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1700);}
+async function copyText(txt){try{await navigator.clipboard.writeText(txt);toast(T[lang].copied);}catch(e){toast(T[lang].noCopy);}}
+async function copyRich(html){try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([html.replace(/<[^>]+>/g,'')],{type:'text/plain'})})]);toast(T[lang].copiedFmt);}catch(e){toast(T[lang].noRich);}}
+async function pngBlob(){const cv=await html2canvas($('pngCard'),{backgroundColor:"#0f1720",scale:2});return new Promise(r=>cv.toBlob(r,'image/png'));}
+
+/* ===== i18n apply ===== */
+function applyI18n(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=T[lang][e.dataset.i18n]||e.dataset.i18n);
+  document.querySelectorAll('[data-i18n-ph]').forEach(e=>e.placeholder=T[lang][e.dataset.i18nPh]||"");
+  [...$('langSeg').children].forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
+  $('toggleAll').textContent=state.showAll?T[lang].hideAll:T[lang].seeAll;
+}
+
+/* ===== init ===== */
+function initTz(){const sel=$('srcTz');const common=["Europe/Madrid","Europe/London","America/New_York","America/Los_Angeles","America/Mexico_City","UTC"];
+  [...new Set([...common,...REGIONS.map(r=>r.tz)])].sort().forEach(tz=>{const o=document.createElement('option');o.value=tz;o.textContent=tz;sel.appendChild(o);});
+  sel.value="Europe/Madrid";}
+function initDate(){const d=new Date();$('date').value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+
+function applyPreset(pr){
+  const f={hispano:r=>r.tags.includes("hispano"),esri:r=>r.tags.includes("esri"),
+    "esri-hispano":r=>r.tags.includes("esri")&&r.tags.includes("hispano"),
+    curated:r=>r.tags.includes("curated"),all:()=>true}[pr];
+  state.selected=new Set(REGIONS.filter(f).map(r=>r.code));
+}
+
+// listeners
+['date','time','srcTz','title','goodStart','goodEnd','margin','hideRed','showEmoji','groupTime'].forEach(id=>$(id).addEventListener('input',render));
+$('search').addEventListener('input',buildPicker);
+$('presetSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.preset=b.dataset.preset;applyPreset(b.dataset.preset);buildPicker();render();};
+$('selAll').onclick=()=>{state.preset="all";state.selected=new Set(REGIONS.map(r=>r.code));buildPicker();render();};
+$('selNone').onclick=()=>{state.preset=null;state.selected=new Set();buildPicker();render();};
+$('langSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;lang=b.dataset.lang;applyI18n();buildPicker();render();};
+$('fmtTabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.fmt=b.dataset.fmt;
+  [...$('fmtTabs').children].forEach(x=>x.classList.toggle('on',x===b));
+  ['text','md','email','png','map','link'].forEach(f=>$('pane'+f[0].toUpperCase()+f.slice(1)).style.display=state.fmt===f?"":"none");
+  if(state.fmt==='map')openMap();};
+$('mapModeSeg').onclick=e=>{const b=e.target.closest('button');if(!b||!window.StreamMap)return;
+  [...$('mapModeSeg').children].forEach(x=>x.classList.toggle('on',x===b));
+  StreamMap.setMode(b.dataset.mode==='3d').then(()=>refreshMapIfOpen());};
+$('downloadMapPng').onclick=()=>window.StreamMap&&StreamMap.screenshot();
+$('copyText').onclick=()=>copyText(buildText());
+$('copyMd').onclick=()=>copyText(buildMd());
+$('copyEmailHtml').onclick=()=>copyText(buildEmail());
+$('copyEmailRich').onclick=()=>copyRich(buildEmail());
+$('copyLink').onclick=()=>copyText(buildShareUrl());
+$('copyPng').onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':await pngBlob()})]);toast(T[lang].copiedImg);}catch(e){toast(T[lang].usePng);}};
+$('downloadPng').onclick=async()=>{const b=await pngBlob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download="event-timezones.png";a.click();toast(T[lang].downloaded);};
+$('toggleAll').onclick=()=>{state.showAll=!state.showAll;$('tablePanel').classList.toggle('hidden',!state.showAll);$('toggleAll').textContent=state.showAll?T[lang].hideAll:T[lang].seeAll;};
+
+window.addEventListener('hashchange',()=>location.reload());
+
+/* ===== boot ===== */
+function boot(){
+  initTz(); initDate();
+  const S=parseShare();
+  if(S){
+    state.viewer=true;
+    lang=S.l||lang;
+    $('title').value=S.t||""; $('date').value=S.d; $('time').value=S.ti; $('srcTz').value=S.tz;
+    $('goodStart').value=S.gs; $('goodEnd').value=S.ge; $('margin').value=S.m;
+    $('hideRed').checked=!!S.he; $('showEmoji').checked=!!S.se; $('groupTime').checked=!!S.g;
+    if("p" in S)state.preset=S.p;
+    state.selected=new Set((S.c||[]).filter(c=>byCode[c]));
+    // UI modo visor
+    document.body.classList.add('viewer'); // centra verticalmente la vista simplificada
+    $('topbar').classList.add('hidden'); // sin título, subtítulo ni barra de idioma
+    $('editor').classList.add('hidden');
+    $('exportPanel').classList.add('hidden');
+    $('viewerHero').classList.remove('hidden');
+    $('tablePanel').classList.add('hidden'); // oculta hasta "ver todos"
+    $('tableDetails').open=true; // en visor, al revelarla ya sale expandida
+  } else {
+    loadState(); // restaura config previa si existe (no en modo visor)
+  }
+  applyI18n(); buildPicker(); render();
+}
+boot();
+</script>
+</body>
+</html>
